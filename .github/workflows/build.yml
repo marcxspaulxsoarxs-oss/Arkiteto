@@ -1,0 +1,41 @@
+name: ARKITETO
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Compilar
+        run: |
+          unzip -q *.zip
+          cd arkiteto-world
+          rustup toolchain install stable --profile minimal -t wasm32-unknown-unknown
+          rustup toolchain install nightly-2025-11-15 --profile minimal -c rust-src -t wasm32-unknown-unknown
+          export RUSTUP_TOOLCHAIN=stable
+          cargo install wasm-pack --locked
+          bash scripts/build-wasm.sh
+          bash scripts/build-wasm-threads.sh
+          mkdir -p apps/web/public/ferramentas
+          cp -r ferramentas/. apps/web/public/ferramentas/
+          cd apps/web
+          npx -y pnpm@10 install --frozen-lockfile
+          npx -y pnpm@10 run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: arkiteto-world/apps/web/dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: github-pages
+    steps:
+      - uses: actions/deploy-pages@v4
